@@ -1,0 +1,75 @@
+V1 KEYS: same period list across files (OC starts 2016, so compared on its own range)
+  IN  rows=153 aligned=True
+  NOT rows=153 aligned=True
+  UN  rows=153 aligned=True
+  VU  rows=153 aligned=True
+  CW  rows=153 aligned=True
+  OC  rows= 98 aligned=True
+  RT  rows=153 aligned=True
+
+V2 LFPR computed from counts vs PSA published LFPR (all rounds, non-annual)
+  Both Sexes max|diff|=0.0005 pts over 132 rounds
+  Male       max|diff|=0.0005 pts over 132 rounds
+  Female     max|diff|=0.0005 pts over 132 rounds
+
+V3 Employed(class of worker total) + Unemployed = Labor force
+  max|diff|=0.001 (thousands)
+
+V4 age groups sum to totals; M+F = both (all 4 sex-age files)
+  IN  age-sum max|diff|=0.0020  M+F max|diff|=0.0010
+  NOT age-sum max|diff|=0.0020  M+F max|diff|=0.0010
+  UN  age-sum max|diff|=0.0020  M+F max|diff|=0.0010
+  VU  age-sum max|diff|=0.0020  M+F max|diff|=0.0010
+
+V5 class-of-worker parts and occupation groups sum to totals
+  wage&salary subtypes vs wage total: max|diff|=0.002
+  wage + 3 other classes vs Total: max|diff|=0.002
+  occupations (10 groups) vs Total: max|diff|=0.002
+
+V6 rates recomputed from counts vs PSA published
+  unemployment rate  max|diff|=0.0005
+  underemployment    max|diff|=11.9583
+
+V7 Annual rows equal the mean of that year's rounds (labor force counts)
+  max|diff|=497.992  (years without an Annual row: [2026])
+
+V8 outlier scan: biggest round-to-round jumps in group LFPR (points)
+                     group  Year   Month  jump
+  Female 55 - 64 Years Old  2023    July -15.1
+  Female 55 - 64 Years Old  2024 January -11.3
+  Female 55 - 64 Years Old  2025    July  -9.9
+  Female 45 - 54 Years Old  2020   April  -9.7
+  Female 45 - 54 Years Old  2020    July   9.4
+  Female 45 - 54 Years Old  2024 January  -9.3
+  Female 35 - 44 Years Old  2020    July   8.9
+Male 65 Years Old and Over  2024 January  -8.7
+
+V9 Jan 2021 step (quarterly -> monthly switch): both-sex LFPR Oct 2020 vs Jan 2021 vs Apr 2021
+ Year    Month  Labor Force Participation Rate Both sexes
+ 2020    April                                     55.693
+ 2020     July                                     61.937
+ 2020  October                                     58.742
+ 2021  January                                     60.498
+ 2021 February                                     63.457
+ 2021    March                                     65.004
+ 2021    April                                     63.234
+
+V10 PSA web headline check (published values found online)
+  January 2024: file 61.1 vs PSA 61.1  OK
+  February 2024: file 64.8 vs PSA 64.8  OK
+  March 2024: file 65.3 vs PSA 65.3  OK
+  April 2024: file 64.1 vs PSA 64.1  OK
+  May 2024: file 64.8 vs PSA 64.8  OK
+  June 2024: file 66.0 vs PSA 66.0  OK
+  July 2024: file 63.5 vs PSA 63.5  OK
+  2019 annual: file 61.3 vs PSA 61.3
+
+NOTES ON THE CHECKS ABOVE (added after review)
+V6 underemployment: the 'Visibly Underemployed' table is only the visible part of PSA's underemployment rate.
+   Published rate minus visible-only rate is 2.7 to 12.0 points in every round (never negative) - consistent, not an error.
+V7 Annual rows: equal the mean of that year's rounds for 19 of 21 years; 2014 and 2015 differ by about 1%
+   (PSA's own figures). Annual rows are summaries, so they are excluded from the model table.
+V8 July 2023: PSA's published national LFPR drops to 60.0% (June 2023 66.1%, Aug 2023 64.7%). Kept as published.
+   Average round-to-round change in group LFPR is about 1.5 pts for 2006-2019 and 2.7 pts for 2022+ (monthly rounds are noisier).
+V9 Series breaks: the ILO file flags the Philippines for 'Break in series: methodology revised' in 2001, 2016 and 2021.
+ILO xlsx: its Philippine rates run about 4 points below PSA's (e.g. 2019 total 57.8 vs PSA 61.3) - different measure, not merged.
