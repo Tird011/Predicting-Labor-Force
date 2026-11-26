@@ -1,0 +1,57 @@
+V1 same periods across files
+  IN  rows=153 aligned=True
+  NOT rows=153 aligned=True
+  UN  rows=153 aligned=True
+  VU  rows=153 aligned=True
+  CW  rows=153 aligned=True
+  OC  rows= 98 aligned=True
+  RT  rows=153 aligned=True
+
+V2 participation from counts vs PSA published rate
+  Both Sexes max abs diff = 0.0005 points over 132 rounds
+  Male       max abs diff = 0.0005 points over 132 rounds
+  Female     max abs diff = 0.0005 points over 132 rounds
+
+V3 employed + unemployed = labor force
+  max abs diff = 0.001 thousand
+
+V4 age groups sum to totals, male + female = both sexes
+  IN  age-sum max diff = 0.0020   M+F max diff = 0.0010
+  NOT age-sum max diff = 0.0020   M+F max diff = 0.0010
+  UN  age-sum max diff = 0.0020   M+F max diff = 0.0010
+  VU  age-sum max diff = 0.0020   M+F max diff = 0.0010
+
+V5 class of worker and occupation parts sum to totals
+  wage subtypes vs wage total: 0.002
+  wage + 3 other classes vs total: 0.002
+  10 occupation groups vs total: 0.002
+
+V6 rates recomputed from counts
+  unemployment rate max abs diff = 0.0005
+  published underemployment minus visible-only: min 2.69, max 11.96, negative rounds 0
+
+V7 Annual rows vs mean of that year's rounds (both sexes labor force)
+  2014: annual differs from mean of rounds by 1.22%
+  2015: annual differs from mean of rounds by 1.01%
+  years without an Annual row: [2026]
+
+V8 largest round-to-round jumps in group participation
+                     group  Year   Month  jump
+  Female 55 - 64 Years Old  2023    July -15.1
+  Female 55 - 64 Years Old  2024 January -11.3
+  Female 55 - 64 Years Old  2025    July  -9.9
+  Female 45 - 54 Years Old  2020   April  -9.7
+  Female 45 - 54 Years Old  2020    July   9.4
+  Female 45 - 54 Years Old  2024 January  -9.3
+  Female 35 - 44 Years Old  2020    July   8.9
+Male 65 Years Old and Over  2024 January  -8.7
+
+V9 PSA published headline values
+  January 2024: file 61.1 vs PSA 61.1 OK
+  February 2024: file 64.8 vs PSA 64.8 OK
+  March 2024: file 65.3 vs PSA 65.3 OK
+  April 2024: file 64.1 vs PSA 64.1 OK
+  May 2024: file 64.8 vs PSA 64.8 OK
+  June 2024: file 66.0 vs PSA 66.0 OK
+  July 2024: file 63.5 vs PSA 63.5 OK
+  2019 annual: file 61.3 vs PSA 61.3
