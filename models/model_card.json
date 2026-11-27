@@ -1,0 +1,54 @@
+{
+  "task": "regression",
+  "target": "LFPR (labor force participation rate, %)",
+  "model": "Random Forest",
+  "feature_set": "core",
+  "categorical_features": [
+    "Sex",
+    "AgeGroup",
+    "MethodEra",
+    "CovidPhase"
+  ],
+  "numeric_features": [
+    "Year",
+    "MonthNum",
+    "Quarter",
+    "TimeIdx",
+    "AgeMid"
+  ],
+  "best_parameters": {
+    "max_depth": 8,
+    "max_features": 0.6,
+    "min_samples_leaf": 3,
+    "n_estimators": 300
+  },
+  "train_rows": 1248,
+  "test_rows": 312,
+  "train_period": [
+    "2005-10",
+    "2024-07"
+  ],
+  "test_period": [
+    "2024-08",
+    "2026-09"
+  ],
+  "test_metrics_train_only_model": {
+    "MSE": 3.227,
+    "RMSE": 1.796,
+    "MAE": 1.403,
+    "R2": 0.994
+  },
+  "refit_for_deployment_on_rows": 1560,
+  "sexes": [
+    "Female",
+    "Male"
+  ],
+  "age_groups": [
+    "15-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+  ]
+}

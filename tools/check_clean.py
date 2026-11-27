@@ -15,7 +15,7 @@ from labor_data import PROCESSED_DIR
 PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else PROCESSED_DIR / "labor_force_dataset.csv"
 
 EXPECTED_COLUMNS = [row[0] for row in MAIN]
-LAG_COLUMNS = ["LFPR_prev", "LFPR_prev_chg", "Months_since_prev", "UnempRate_prev", "VisUnderRate_prev",
+LAG_COLUMNS = ["LFPR_prev", "LFPR_prev_chg", "Months_since_prev", "rm3", "rm6", "rm12", "rm24", "UnempRate_prev", "VisUnderRate_prev",
                "Nat_UnempRate_prev", "Nat_UnderRate_prev", "Nat_WageShare_prev",
                "Nat_SelfEmpShare_prev", "Nat_UnpaidFamShare_prev"]
 TEXT_COLUMNS = ["Date", "Month", "Sex", "AgeGroup", "Group", "MethodEra", "CovidPhase", "LFPR_Level"]
@@ -111,6 +111,10 @@ c.check("LFPR_prev is the same group's previous-round LFPR", np.allclose(shifted
 month_index = s.Year * 12 + s.MonthNum
 gap = month_index.groupby(s.Group).diff()
 c.check("Months_since_prev matches the real date gap", np.allclose(gap.fillna(-1), s.Months_since_prev.fillna(-1)))
+for window in (3, 6, 12, 24):
+    expected = s.groupby("Group").LFPR.transform(lambda x, w=window: x.shift(1).rolling(w, min_periods=1).mean())
+    c.check(f"rm{window} is the mean of the previous {window} rounds of the same group (current round excluded)",
+            np.allclose(expected.fillna(-1), s[f"rm{window}"].fillna(-1), atol=1e-3))
 momentum = s.groupby("Group").LFPR_prev.diff()
 c.check("LFPR_prev_chg matches previous rate minus the one before",
         np.allclose(momentum.fillna(-1), s.LFPR_prev_chg.fillna(-1), atol=1e-3))

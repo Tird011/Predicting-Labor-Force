@@ -10,7 +10,7 @@ AGES = {"15 - 24": ("15-24", 19.5), "25 - 34": ("25-34", 29.5), "35 - 44": ("35-
 MAIN_COLUMNS = [
     "round_id", "Date", "Year", "Month", "MonthNum", "Quarter", "TimeIdx",
     "Sex", "AgeGroup", "Group", "AgeMid", "MethodEra", "CovidPhase",
-    "LFPR_prev", "LFPR_prev_chg", "Months_since_prev",
+    "LFPR_prev", "LFPR_prev_chg", "Months_since_prev", "rm3", "rm6", "rm12", "rm24",
     "UnempRate_prev", "VisUnderRate_prev",
     "Nat_UnempRate_prev", "Nat_UnderRate_prev", "Nat_WageShare_prev",
     "Nat_SelfEmpShare_prev", "Nat_UnpaidFamShare_prev",
@@ -71,6 +71,8 @@ panel["LFPR_prev_chg"] = panel.LFPR_prev - by_group.LFPR.shift(2)
 panel["UnempRate_prev"] = by_group.UnempRate.shift(1)
 panel["VisUnderRate_prev"] = by_group.VisUnderRate.shift(1)
 panel["Months_since_prev"] = by_group.date.transform(lambda s: (s.dt.year * 12 + s.dt.month).diff())
+for window in (3, 6, 12, 24):
+    panel[f"rm{window}"] = by_group.LFPR.transform(lambda s, w=window: s.shift(1).rolling(w, min_periods=1).mean())
 panel = panel.merge(national, on="round_id")
 
 panel["Quarter"] = (panel.MonthNum - 1) // 3 + 1
