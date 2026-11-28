@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.ipynb_checkpoints
+.DS_Store
+node_modules
+web
+notebooks
+docs
+tools
+data/raw
+data/external
+data/processed/labor_force_occupation_2016plus.csv
+data/processed/period_profiles_for_kmeans.csv
+Untitled.ipynb
+*.md

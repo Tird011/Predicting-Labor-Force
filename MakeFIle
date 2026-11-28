@@ -1,0 +1,81 @@
+PYTHON ?= python
+COMPOSE ?= docker compose
+API_PORT ?= 8000
+WEB_PORT ?= 8080
+
+.DEFAULT_GOAL := help
+.PHONY: help install install-api install-web api web test check typecheck \
+        build up down restart logs ps health shell-api rebuild clean
+
+help:
+	@echo "Local development"
+	@echo "  make install      install Python and web dependencies"
+	@echo "  make api          run the API with reload on :$(API_PORT)"
+	@echo "  make web          run the website dev server on :5173"
+	@echo "  make check        run every Python check script"
+	@echo "  make test         run the web unit tests and typecheck"
+	@echo ""
+	@echo "Docker"
+	@echo "  make build        build both images"
+	@echo "  make up           start the system on http://localhost:$(WEB_PORT)"
+	@echo "  make down         stop and remove the containers"
+	@echo "  make restart      restart both services"
+	@echo "  make logs         follow the logs"
+	@echo "  make ps           show container status and health"
+	@echo "  make health       call the API health endpoint through the website proxy"
+	@echo "  make shell-api    open a shell inside the API container"
+	@echo "  make rebuild      rebuild from scratch and start"
+	@echo "  make clean        remove containers, images and build cache for this project"
+
+install: install-api install-web
+
+install-api:
+	$(PYTHON) -m pip install -r requirements.txt
+
+install-web:
+	cd web && npm install
+
+api:
+	$(PYTHON) -m uvicorn api.main:create_app --factory --reload --port $(API_PORT)
+
+web:
+	cd web && npm run dev
+
+check:
+	$(PYTHON) tools/run_all_checks.py
+
+test:
+	cd web && npm run typecheck && npm test
+
+build:
+	$(COMPOSE) build
+
+up:
+	$(COMPOSE) up -d --build
+	@echo "Website: http://localhost:$(WEB_PORT)"
+	@echo "API docs: http://localhost:$(API_PORT)/docs"
+
+down:
+	$(COMPOSE) down
+
+restart:
+	$(COMPOSE) restart
+
+logs:
+	$(COMPOSE) logs -f --tail=100
+
+ps:
+	$(COMPOSE) ps
+
+health:
+	$(PYTHON) -c "import urllib.request; print(urllib.request.urlopen('http://localhost:$(WEB_PORT)/api/v1/health', timeout=5).read().decode())"
+
+shell-api:
+	$(COMPOSE) exec api /bin/sh
+
+rebuild:
+	$(COMPOSE) build --no-cache
+	$(COMPOSE) up -d
+
+clean:
+	$(COMPOSE) down --rmi local --volumes --remove-orphans
