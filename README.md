@@ -79,6 +79,13 @@ The scripts find their files relative to the repo, so they work from any folder.
 Predicting-Labor-Force-1/
 |-- README.md
 |-- requirements.txt
+|-- api/                    FastAPI backend that serves the model to the website
+|   |-- main.py             app factory: CORS, gzip, error handlers, routers
+|   |-- config.py           settings (CORS origins from LFPR_CORS_ORIGINS)
+|   |-- engine.py           connects the API to src/predict.py
+|   |-- schemas.py          typed request and response models
+|   `-- routers/            system.py (health, meta, rounds) and model.py (predict, explain, pattern, series)
+|-- web/                    React + Vite website (see web/README.md)
 |-- data/
 |   |-- raw/psa/            7 PSA OpenSTAT CSV files, exactly as downloaded
 |   |-- external/ilo/       ILOSTAT xlsx, kept for reference only, not used
@@ -88,10 +95,11 @@ Predicting-Labor-Force-1/
 |   `-- project_code.ipynb  the full 10-stage project notebook, runs from the raw files
 |-- models/                 saved model and model card (created by the notebook)
 |-- tools/
-|   |-- run_all_checks.py       runs both checks below
+|   |-- run_all_checks.py       runs every check below
 |   |-- check_clean.py          is the dataset clean and internally consistent
 |   |-- check_training_ready.py is it ready for the 80/20 split and model training
 |   |-- predict_cli.py          runs the saved model the way the website will, step by step
+|   |-- check_api.py            starts the API in memory and tests every endpoint
 |   `-- checker.py              PASS / WARN / FAIL printer used by the checks
 `-- src/
     |-- labor_data.py       paths and the PSA file reader
@@ -99,7 +107,7 @@ Predicting-Labor-Force-1/
     |-- build_dataset.py
     |-- validate_raw_files.py
     |-- quick_model_check.py
-    `-- predict.py          shared prediction engine (terminal tool now, website API later)
+    `-- predict.py          shared prediction engine used by the notebook checks, the CLI and the API
 ```
 
 ## Quality checks
@@ -134,6 +142,40 @@ python tools/predict_cli.py --selftest
 | `--selftest` | 33 checks: input rules, features equal the notebook's, tree votes average to the prediction |
 
 The shared logic lives in `src/predict.py`, so the notebook, this tool and the future API cannot drift apart. Dates are limited to April 2005 to September 2026, the range the model was trained on. The saved model was refitted on all 1,560 usable rows, so for past rounds the comparison with PSA is a fit, not a forecast. The honest accuracy is the test result (MSE 3.23, RMSE 1.80 points).
+
+## Run the API
+
+```
+pip install -r requirements.txt
+python tools/check_api.py
+uvicorn api.main:app --reload --port 8000
+```
+
+Open http://127.0.0.1:8000/docs for the interactive documentation. Every endpoint is a GET under `/api/v1`:
+
+| Endpoint | Returns |
+|---|---|
+| `/health` | whether the saved model loaded |
+| `/meta` | sexes, age groups, allowed date range, model name, test metrics |
+| `/rounds` | the 132 survey rounds (for snapping the date picker) |
+| `/predict?sex=&age_group=&year=&month=` | prediction, error band, PSA actual and the 3-round lookup when it is a survey month |
+| `/explain?...` | everything in `/predict` plus the 19 encoded inputs and the 300 tree votes |
+| `/pattern?year=&month=` | all 12 sex and age groups for one date |
+| `/patterns` | every survey round with all 12 groups, predicted and actual (the website loads this once) |
+| `/series?sex=&age_group=` | actual, predicted and lookup for every survey round of one group |
+
+Bad input returns 422 with a readable `detail`; a missing model returns 503. The React dev server on port 5173 is allowed by CORS; set `LFPR_CORS_ORIGINS` to a comma-separated list to change it. See `docs/api_architecture.md` for the design.
+
+## Run the website
+
+Two terminals, both from the repo root with the venv active for the first:
+
+```
+uvicorn api.main:app --reload --port 8000
+cd web && npm install && npm run dev
+```
+
+Open http://localhost:5173. Needs Node 20 or newer. Details in `web/README.md`.
 
 ## Suggested time-based 80/20 split
 

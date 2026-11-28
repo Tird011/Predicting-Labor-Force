@@ -25,7 +25,11 @@ LAST_DATE = pd.Timestamp(2026, 9, 1)
 def load_model():
     if not MODEL_PATH.exists() or not CARD_PATH.exists():
         raise FileNotFoundError(f"Saved model not found in {MODEL_PATH.parent}. Run notebooks/project_code.ipynb first.")
-    return joblib.load(MODEL_PATH), json.loads(CARD_PATH.read_text(encoding="utf-8"))
+    pipeline = joblib.load(MODEL_PATH)
+    model = pipeline.named_steps.get("model")
+    if hasattr(model, "n_jobs"):
+        model.n_jobs = 1
+    return pipeline, json.loads(CARD_PATH.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
@@ -94,13 +98,35 @@ def build_rows(feature_dicts, card):
     return pd.DataFrame(feature_dicts)[columns]
 
 
-def actual_value(sex, age_group, year, month):
+LOOKUP_COLUMN = "rm3"
+
+
+def survey_row(sex, age_group, year, month):
     history = load_history()
     hit = history[(history.Sex == sex) & (history.AgeGroup == age_group)
                   & (history.Year == year) & (history.MonthNum == month)]
-    if hit.empty:
+    return None if hit.empty else hit.iloc[0]
+
+
+def actual_value(sex, age_group, year, month):
+    hit = survey_row(sex, age_group, year, month)
+    if hit is None:
         return None, False
-    return float(hit.LFPR.iloc[0]), bool(hit.round_id.iloc[0] >= 2)
+    return float(hit.LFPR), bool(hit.round_id >= 2)
+
+
+def lookup_value(sex, age_group, year, month):
+    hit = survey_row(sex, age_group, year, month)
+    if hit is None or LOOKUP_COLUMN not in hit.index or pd.isna(hit[LOOKUP_COLUMN]):
+        return None
+    return round(float(hit[LOOKUP_COLUMN]), 3)
+
+
+def rounds():
+    history = load_history()
+    table = history.drop_duplicates("round_id").sort_values("round_id")
+    return [{"round_id": int(r.round_id), "date": r.Date, "year": int(r.Year), "month": int(r.MonthNum),
+             "in_training_data": bool(r.round_id >= 2)} for r in table.itertuples()]
 
 
 def explain(sex, age_group, year, month):
@@ -134,6 +160,8 @@ def explain(sex, age_group, year, month):
         "band": {"low": round(max(0.0, prediction - rmse), 3), "high": round(min(100.0, prediction + rmse), 3),
                  "basis": f"test RMSE {rmse:.2f} points"},
         "actual": None if actual is None else round(actual, 3),
+        "lookup": {"value": lookup_value(sex, age_group, year, month),
+                   "basis": "mean of the same group's previous 3 survey rounds"},
         "in_training_data": in_training,
         "trees": trees,
         "model": {"name": card["model"], "feature_set": card["feature_set"],
@@ -157,4 +185,49 @@ def series(sex, age_group):
     features = [derive_features(sex, age_group, int(r.Year), int(r.MonthNum)) for r in group.itertuples()]
     predicted = pipeline.predict(build_rows(features, card))
     return [{"date": r.Date, "actual": round(float(r.LFPR), 3), "predicted": round(float(p), 3),
+             "lookup": None if LOOKUP_COLUMN not in group.columns or pd.isna(getattr(r, LOOKUP_COLUMN))
+             else round(float(getattr(r, LOOKUP_COLUMN)), 3),
              "in_training_data": bool(r.round_id >= 2)} for r, p in zip(group.itertuples(), predicted)]
+
+
+def pattern(year, month):
+    validate(SEXES[0], AGE_GROUPS[0], year, month)
+    year, month = int(year), int(month)
+    pipeline, card = load_model()
+    pairs = [(sex, age) for sex in SEXES for age in AGE_GROUPS]
+    features = [derive_features(sex, age, year, month) for sex, age in pairs]
+    predicted = pipeline.predict(build_rows(features, card))
+    rmse = card["test_metrics_train_only_model"]["RMSE"]
+    cells = []
+    for (sex, age), value in zip(pairs, predicted):
+        actual, in_training = actual_value(sex, age, year, month)
+        cells.append({"sex": sex, "age_group": age, "prediction": round(float(value), 3),
+                      "actual": None if actual is None else round(actual, 3),
+                      "lookup": lookup_value(sex, age, year, month), "in_training_data": in_training})
+    return {"year": year, "month": month, "era": features[0]["MethodEra"], "covid_phase": features[0]["CovidPhase"],
+            "band_half_width": round(rmse, 3), "is_survey_round": cells[0]["actual"] is not None, "cells": cells}
+
+
+def patterns():
+    pipeline, card = load_model()
+    history = load_history().sort_values(["round_id", "Sex", "AgeGroup"])
+    table = history.drop_duplicates("round_id")
+    feature_rows, keys = [], []
+    for row in history.itertuples():
+        feature_rows.append(derive_features(row.Sex, row.AgeGroup, int(row.Year), int(row.MonthNum)))
+        keys.append(row)
+    predicted = pipeline.predict(build_rows(feature_rows, card))
+    by_round = {}
+    for row, value in zip(keys, predicted):
+        lookup = None if pd.isna(getattr(row, LOOKUP_COLUMN)) else round(float(getattr(row, LOOKUP_COLUMN)), 3)
+        by_round.setdefault(int(row.round_id), []).append(
+            {"sex": row.Sex, "age_group": row.AgeGroup, "prediction": round(float(value), 3),
+             "actual": round(float(row.LFPR), 3), "lookup": lookup, "in_training_data": bool(row.round_id >= 2)})
+    rmse = card["test_metrics_train_only_model"]["RMSE"]
+    out = []
+    for r in table.itertuples():
+        features = derive_features("Male", "15-24", int(r.Year), int(r.MonthNum))
+        out.append({"round_id": int(r.round_id), "date": r.Date, "year": int(r.Year), "month": int(r.MonthNum),
+                    "era": features["MethodEra"], "covid_phase": features["CovidPhase"],
+                    "in_training_data": bool(r.round_id >= 2), "cells": by_round[int(r.round_id)]})
+    return {"band_half_width": round(rmse, 3), "test_start": card["test_period"][0], "rounds": out}

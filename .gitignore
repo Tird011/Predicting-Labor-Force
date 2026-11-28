@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .DS_Store
+
+node_modules/
+web/dist/
+web/.env
+*.tsbuildinfo
