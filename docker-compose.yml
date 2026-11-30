@@ -1,11 +1,11 @@
-name: lfpr
+name: fflfp
 
 services:
   api:
     build:
       context: .
       dockerfile: Dockerfile
-    image: lfpr-api:latest
+    image: fflfp-api:latest
     restart: unless-stopped
     environment:
       LFPR_CORS_ORIGINS: ${LFPR_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
@@ -27,7 +27,7 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
-    image: lfpr-web:latest
+    image: fflfp-web:latest
     restart: unless-stopped
     depends_on:
       api:

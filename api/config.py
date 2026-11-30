@@ -9,7 +9,7 @@ def _list(name, default):
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "Labor Force Participation API"
+    app_name: str = "FFLFP API"
     version: str = "1.0.0"
     api_prefix: str = "/api/v1"
     cors_origins: list = field(default_factory=lambda: _list(

@@ -37,7 +37,7 @@ export function Header() {
       <div className={`mx-auto flex h-14 max-w-[1080px] items-center gap-2 rounded-full pl-5 pr-2 transition-[background-color,box-shadow,border-color] duration-300 ${scrolled ? "glass-strong" : "border border-transparent"}`}>
         <a href="#top" className="flex items-center gap-2.5 text-[1.02rem] font-semibold tracking-tight" style={{ fontStretch: "112%" }}>
           <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden><path d="M3 22 C 10 22, 10 8, 16 8 S 22 20, 29 20" fill="none" stroke="var(--female)" strokeWidth="3" strokeLinecap="round" /><path d="M3 25 C 10 25, 10 12, 16 12 S 22 17, 29 17" fill="none" stroke="var(--male)" strokeWidth="3" strokeLinecap="round" /></svg>
-          Trabaho
+          FFLFP
         </a>
         <nav aria-label="Sections" className="ml-auto flex items-center text-sm text-ink-2">
           {links.map((l) => (
@@ -57,7 +57,8 @@ export function Footer() {
     <footer className="border-t border-line">
       <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-12 text-sm text-ink-3 sm:px-8 md:grid-cols-[1.3fr_1fr]">
         <div>
-          <div className="mb-2 font-semibold text-ink" style={{ fontStretch: "112%" }}>Trabaho</div>
+          <div className="mb-2 font-semibold text-ink" style={{ fontStretch: "112%" }}>FFLFP</div>
+          <div className="mb-2 text-ink-2">Forecasting Filipino Labor Force Participation</div>
           <p className="max-w-[60ch]">Data from the Philippine Statistics Authority Labor Force Survey (OpenSTAT), April 2005 to September 2026, grouped by sex and age. The model predicts a group's participation rate, not whether one person works.</p>
         </div>
         {meta && (

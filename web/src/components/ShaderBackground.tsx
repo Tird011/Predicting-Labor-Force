@@ -184,21 +184,21 @@ export function ShaderBackground() {
     document.addEventListener("visibilitychange", sync);
     reduce.addEventListener("change", sync);
     const redraw = () => { if (!running) draw(performance.now()); };
-    window.addEventListener("trabaho:theme", redraw);
+    window.addEventListener("fflfp:theme", redraw);
 
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", sync);
       reduce.removeEventListener("change", sync);
-      window.removeEventListener("trabaho:theme", redraw);
+      window.removeEventListener("fflfp:theme", redraw);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
     };
   }, []);
 
   useEffect(() => {
-    window.dispatchEvent(new Event("trabaho:theme"));
+    window.dispatchEvent(new Event("fflfp:theme"));
   }, [theme]);
 
   return (

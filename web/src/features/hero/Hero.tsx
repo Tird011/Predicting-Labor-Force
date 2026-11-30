@@ -30,7 +30,7 @@ export function Hero() {
           initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="mt-6 max-w-[46ch] text-lg text-ink-2 sm:text-[1.3rem] sm:leading-[1.45]"
         >
-          A random forest trained on 21 years of Philippine Labor Force Surveys predicts how many men and women of each age are working or looking for work.
+          A random forest trained on 21 years of Philippine Labor Force Surveys forecasts how many men and women of each age are working or looking for work, side by side with the average of the last three rounds.
         </motion.p>
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}

@@ -38,7 +38,7 @@ def render(result):
     when = f"{engine.MONTH_NAMES[inp['month'] - 1]} {inp['year']}"
     print()
     rule("=")
-    print("LABOR FORCE PARTICIPATION - MODEL PROCESSING TRACE")
+    print("FFLFP - MODEL PROCESSING TRACE")
     rule("=")
 
     step(1, "INPUT (what the user picks on the website)")

@@ -1,0 +1,561 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125em X}}
+\graphicspath{{figs/}}
+
+\begin{document}
+
+\title{Predicting Labor Force Participation of Filipinos by Age and Sex Group Using Machine Learning\thanks{Final Paper in Machine Learning, 1st Semester, AY 2026--2027.}}
+
+\author{\IEEEauthorblockN{Marc Froilan T. Recinto III}
+\IEEEauthorblockA{\textit{Machine Learning Engineer} \\
+Brgy. Sampaguita, Lipa City, Batangas \\
+\textit{recintolego@gmail.com}}
+\and
+\IEEEauthorblockN{John Lyke G. Poblete}
+\IEEEauthorblockA{\textit{Project Lead} \\
+Brgy. Lodlod, Lipa City, Batangas \\
+\textit{lykejohnpoblete@gmail.com}}
+\and
+\IEEEauthorblockN{Jayar S. Bonife}
+\IEEEauthorblockA{\textit{Data Engineer} \\
+Brgy. Quezon, Lipa City, Batangas \\
+\textit{bonifejayar6@gmail.com}}
+\and
+\IEEEauthorblockN{Christian G. Rocafort}
+\IEEEauthorblockA{\textit{Data Analyst} \\
+Brgy. Sabang, Lipa City, Batangas \\
+\textit{crocafort5@gmail.com}}
+}
+
+\maketitle
+
+\begin{abstract}
+Can machine learning predict the labor force participation rate of Filipino sex and age groups better than a simple rule that averages each group's last three survey rounds? Using Philippine Statistics Authority Labor Force Survey tables for 132 rounds from April 2005 to September 2026 (1,584 rows for 12 groups), five algorithms were tuned with a chronological 80/20 split and time-aware cross-validation and compared with ten forecasting rules. A Random Forest reached a test mean squared error of 3.23 (root mean squared error 1.80 points). It beats every rule that uses no data after training but ties the three-round average: the difference of 0.21 has a 95 percent round-level bootstrap interval from $-1.40$ to $+0.63$ and a Diebold-Mariano p-value of 0.72. Two patterns explain the per-group results. Groups whose participation rose to a level already seen in training favor the model, and groups in a continuing decline favor the average. In addition, since 2021 the quarterly survey rounds sit 0.7 to 4.0 points below the monthly rounds around them in every group, and this gap ranks how hard each group is to forecast (Spearman 0.99). A round-type indicator lowers the model's test error to 2.58 but still does not beat the average significantly. The model is deployed as a web simulation with a calibrated error band.
+\end{abstract}
+
+\begin{IEEEkeywords}
+labor force participation, random forest, forecast evaluation, Diebold-Mariano test, Philippine Statistics Authority, machine learning life cycle
+\end{IEEEkeywords}
+
+\section{Introduction}
+This study asks whether a machine learning model can predict the labor force participation rate of Filipino sex and age groups more accurately than simple rules built from recent survey rounds, and where it does and does not help.
+
+\subsection{Problem Content and Statement of the Problem}
+The labor force participation rate (LFPR) is the share of the working-age population that is either employed or looking for work. It is one of the headline indicators of the Labor Force Survey (LFS) of the Philippine Statistics Authority (PSA), and planners use it to judge how much labor the country can supply, who is left out of work, and how large a shock such as COVID-19 was. The rate differs sharply by sex and age: in this dataset men aged 25 to 54 participate at about 93 to 96 percent, while women aged 15 to 24 participate at about 30 percent, and the Philippine gender gap in participation is among the widest in the region \cite{bayudan}.
+
+Official figures arrive only after each round is processed, and they are published as separate wide tables that are hard to combine. Machine learning looks suitable because the age pattern is an inverted U that differs for men and women and shifts with time. The question that matters is not whether such a model fits well, since any reasonable model of these data reaches an $R^2$ above 0.99, but whether it is better than what an analyst would do without it: repeat or average the latest published values. Forecasting research has repeatedly found that simple methods are hard to beat \cite{makridakis}. The gaps this study addresses are that published LFS tables are not ready for modeling, that machine learning on survey indicators is rarely tested against strong simple rules with a significance test, and that it is not known for which demographic groups a model adds value.
+
+\subsection{Objectives of the Study}
+The general objective is to design, develop, and evaluate a machine learning regression model that predicts the LFPR of a Filipino sex and age group for a given survey round, and to establish whether it improves on simple forecasting rules. The specific objectives are:
+\begin{enumerate}
+\item To collect, preprocess, and explore the PSA OpenSTAT labor force data;
+\item To engineer and select features by time-aware cross-validation;
+\item To train and tune five machine learning algorithms with Grid Search and Random Search;
+\item To evaluate the models with MSE, RMSE, MAE, and $R^2$ against ten forecasting rules, using a bootstrap, the Diebold-Mariano test, and a seven-origin backtest; and
+\item To identify the groups and conditions under which the model helps, and deploy the best solution with a monitoring plan.
+\end{enumerate}
+The contributions are a reproducible panel of 12 groups over 132 rounds; a leakage-free comparison of five algorithms with ten rules; formal tests showing that the best model ties a three-round average, which also wins over seven forecast origins and is not beaten when the model gets the group's history, cross-group rates, or a K-Means regime label; a per-group explanation of when the model gains; and the finding that quarterly and monthly rounds differ systematically after 2021. No funding agency supported this study.
+
+\subsection{Scope}
+The study covers national figures for 12 groups (male and female, six age groups from 15--24 to 65 and over) from April 2005 to September 2026. The data are group aggregates, so the study makes no claim about individuals, regions, education, or industry. The task type is supervised regression, with an unsupervised clustering step as an extension. The model is deployed as a web simulation and not as an official statistical product.
+
+\section{Related Work}
+The literature relevant to this study falls into four groups: how participation rates are estimated and why they persist, how labor indicators have been forecast, how machine learning compares with simple forecasting methods, and how machine learning has been applied to tabular socio-economic data. The last group includes five peer-reviewed IEEE conference papers from the 2023 IEEE Conference on Computer Applications (ICCA).
+
+\subsection{Estimating Participation and Why It Persists}
+The International Labour Organization (ILO) produces harmonized participation rates by sex and age for all countries and projects them forward \cite{ilolfep, kapsos}. These estimates are built from national surveys, are adjusted for breaks in survey method, and are extended by models of slow change in each sex and age group, because participation is driven by population structure, schooling, and social norms that move gradually. Time extrapolation and judgmental methods are the most widely used approaches in national labor force projections, mainly because they are simple to apply and need only a consistent series \cite{ilo2015}. For the Philippines, female participation has hardly changed in decades and is tied to the division of housework \cite{bayudan}; being married with a child aged 0 to 2 lowers a woman's probability of participating by 7 to 14 points \cite{worldbank}, and barriers rooted in institutions and norms persist despite the country's high gender-equality rankings \cite{pids2026}. Both points imply that a group's recent level is a strong predictor of its next value, which is why this study treats a recent average as the main yardstick.
+
+\subsection{Forecasting Labor Indicators}
+Angco \emph{et al.} fit ARIMA models to quarterly Philippine unemployment, underemployment, and employment from 2005 to 2019 and found ARIMA(2,1,0) and ARIMA(0,1,1) most adequate \cite{angco}. Narvasa compared five time series models for unemployment in the Ilocos Region and selected ARIMA(1,1,1) \cite{narvasa}, and then applied the same approach to quarterly participation in that region from 1999 to 2025, selecting ARIMA(2,1,1) with an RMSE of 1.73 points \cite{narvasa2026}. That RMSE is reported as a goodness-of-fit statistic for one regional series, without a separate held-out test, so it is not comparable with the held-out error for 12 group rates reported here. Both studies model one national or regional series with classical methods. Nandar and Lwin built an artificial neural network on Myanmar labor data to predict the ten main ISCO job classes with a reported accuracy of 97 percent \cite{nandar}, the closest IEEE work to this study because it also models a national labor survey. None of these works predicts participation for many demographic groups at once or compares a learned model with a simple rule under a significance test.
+
+\subsection{Machine Learning Against Simple Forecasting Methods}
+Makridakis \emph{et al.} compared popular machine learning methods with eight statistical methods on 1,045 monthly series of the M3 competition and found the machine learning methods less accurate at every horizon \cite{makridakis}. They criticized studies that use few series, short horizons, and no benchmarks. Tun similarly compared neural networks, support vector machines, and decision trees on one regional crop yield dataset \cite{tun}, the same multi-algorithm design used here. To decide whether two forecasts differ by more than chance, Diebold and Mariano proposed a test on the loss differential \cite{dm}, Harvey \emph{et al.} corrected it for small samples \cite{hln}, and Diebold later stressed that it compares forecasts rather than models \cite{diebold2015}. This study follows that advice and uses it on the forecasts of the final model.
+
+\subsection{Machine Learning on Tabular Socio-Economic Data}
+Moe \emph{et al.} classify adult income from demographic attributes with machine learning \cite{moe}, treating a socio-economic outcome as a supervised task as this study does with participation. Khine and Myo clean and preprocess customer data, group customers with K-Means after choosing the number of clusters with the Silhouette method, and then predict churn with a multi-layer perceptron \cite{khine}, a design that matches our clustering extension and neural network candidate. Myint and Hlaing stress preprocessing for time-ordered stock data \cite{myint}, which motivates the time-aware splitting used here.
+
+\subsection{Position of This Study}
+This study joins these lines of work. It applies the tabular machine learning of the ICCA papers to a labor survey, as Nandar and Lwin do, but measures success the way the forecasting literature does: against simple rules, with a significance test, across several forecast origins, and group by group.
+
+\section{Methodology}
+The study follows the ten-stage machine learning life cycle in Section~IV-D. Data come from PSA OpenSTAT \cite{psa}. Python 3.12 with scikit-learn \cite{sklearn}, pandas, statsmodels, and matplotlib was used in a Jupyter notebook, and the significance tests and comparisons in Section~VII are produced by the scripts \texttt{src/revision\_analysis.py} and \texttt{src/round\_type\_analysis.py} in the project repository. The random seed is fixed at 42.
+
+Every method is classed by the information it uses. The machine learning models and the \emph{fixed} rules use nothing after the end of training (July 2024), so their test predictions are made months to two years ahead. The \emph{rolling} rules use the published values of earlier rounds, so they always know the latest level. This distinction matters for a fair comparison and is kept in every table.
+
+\section{Dataset and Methodology}
+\subsection{Source of Dataset}
+The data are seven PSA OpenSTAT Labor Force Survey tables \cite{psa}: persons in the labor force, persons not in the labor force, unemployed persons, underemployed persons, class of worker, and the published rates, all by sex and age group. All seven cover the same 132 survey dates from April 2005 to September 2026. The tables are wide, with one row per survey round and one column per group. They were reshaped to a long table with one row per survey round, sex, and age group, giving $132\times 12 = 1{,}584$ rows and 31 columns. The target is \texttt{LFPR}, the published participation rate in percent. The first two rounds lack the earlier values needed for the history features, so 1,560 rows (130 rounds, October 2005 to September 2026) are usable. All 132 rounds are published PSA estimates retrieved in November 2026, not projections; the most recent monthly rounds are marked preliminary by the PSA and may be revised, so the last test rounds measure accuracy against the first published figures.
+
+\subsection{Survey Design and Round Type}\label{sec:design}
+The LFS changed design within the study period. Until 2020 it was quarterly, in January, April, July, and October. From February 2021 the PSA added monthly rounds between the quarterly ones to track the pandemic \cite{psatn22m}. A monthly round is an abridged survey drawn from one replicate of the master sample, about 10,700 housing units, while a quarterly round uses 16 replicates, about 171,000 housing units in January 2022 \cite{psatn22m, psatn22j}. From July 2023 the samples come from the new 2023 Geo-enabled Master Sample \cite{psatn23}. The published tables put both kinds of round in one series. In the 2021+ rounds, 241 of 276 quarterly group values (87 percent) lie below the mean of the two monthly rounds around them. The average gap is $-2.14$ points, against $+1.11$ for monthly values, and it ranges from $-0.69$ (men 35--44) to $-3.98$ (women 55--64). The three largest single-round drops after 2021, all for women aged 55--64 ($-15.1$ in July 2023, $-11.3$ in January 2024, and $-9.9$ in July 2025), fall on quarterly rounds. This study cannot tell whether the gap comes from sample size, the abridged questionnaire, or weighting, but it is regular enough to model, so a \texttt{RoundType} indicator was tested as a variant (Section~\ref{sec:roundtype}). It is known from the calendar before a round is collected, so it adds no information from the future.
+
+\subsection{Dataset License}
+PSA OpenSTAT publishes its data as open data under the Creative Commons Attribution (CC BY) terms, which allow reuse, including for academic research, when the source is credited. The PSA is credited in the references and in the deployed website.
+
+
+\subsection{Data Dictionary}
+Table~I lists the variables used by the model and the main variables kept out of it.
+
+\begin{table}[htbp]
+\caption{Data dictionary of the modeling table.}
+\begin{center}
+\small
+\begin{tabular}{p{1.9cm}p{1.35cm}p{3.1cm}p{1.0cm}}
+\toprule
+\textbf{Variable} & \textbf{Type} & \textbf{Description} & \textbf{Role} \\
+\midrule
+LFPR & Numeric & Published participation rate, in percent & Target \\
+Sex & Categorical & Male or Female & Input \\
+AgeGroup & Categorical & 15--24, 25--34, 35--44, 45--54, 55--64, 65+ & Input \\
+AgeMid & Numeric & Midpoint age of the group & Input \\
+Year, MonthNum, Quarter & Numeric & Calendar year, month, and quarter of the round & Input \\
+TimeIdx & Numeric & Months since January 2005 & Input \\
+MethodEra & Categorical & 2005--2015, 2016--2020, or 2021+, the survey method period & Input \\
+CovidPhase & Categorical & Pre-COVID, COVID, or Post-COVID & Input \\
+RoundType & Categorical & Quarterly (Jan, Apr, Jul, Oct) or monthly round & Tested in a variant \\
+LFPR\_prev, rm3 to rm24 & Numeric & Same group's previous rate and 3, 6, 12, 24 round averages & Tested, not kept \\
+Unemployment and underemployment rates, national class-of-worker shares (previous round) & Numeric & Conditions in the earlier round & Tested, not kept \\
+round\_id, Date, Group & Identifier & Round number, date, and group label & Dropped \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Machine Learning Lifecycle Overview}
+Fig.~1 shows how the study followed the ten stages of the machine learning life cycle. The life cycle is a loop: evaluation sends the team back to features, and monitoring sends it back to data collection when new rounds arrive.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pipeline.pdf}
+\caption{The ten-stage machine learning life cycle as carried out in this study, with the section where each stage is reported. Stages 1 to 8 are carried out and evidenced in the notebook, stages 9 and 10 are implemented as a web simulation and a documented plan. The pipeline was built in Python and scikit-learn.}
+\label{fig:pipeline}
+\end{figure*}
+
+The stages were carried out as follows. \textbf{(1) Problem definition:} regression of LFPR for a sex and age group at a date, scored by MSE. \textbf{(2) Data collection:} seven PSA tables, 132 rounds. \textbf{(3) Cleaning:} reshaping and checks for missing values and duplicates. \textbf{(4) EDA:} seven charts. \textbf{(5) Features:} encoding, scaling, and a cross-validated choice of feature set. \textbf{(6) Model selection:} five algorithms and ten forecasting rules. \textbf{(7) Training:} a chronological 80/20 split. \textbf{(8) Evaluation and tuning:} Grid and Random Search, significance tests, a backtest, and error analysis. \textbf{(9) Deployment:} a FastAPI service and React website. \textbf{(10) Monitoring:} an alert line, drift checks, and retraining triggers.
+
+Two ideas run through all ten stages. First, \emph{leakage} is information from the test period reaching training. It is prevented by splitting on survey rounds, fitting every encoder and scaler on training rows only, and using only earlier rounds in cross-validation. Second, a \emph{baseline} is a rule that needs no learning. A model is only useful if it beats the best baseline, so ten forecasting rules are scored beside every model: the three main baselines of Table~II and seven classical rules (Table~\ref{tab:rules}).
+
+\section{Data Preprocessing and Exploratory Data Analysis}
+\subsection{Data Cleaning Steps}
+Each table was checked for placeholder dots, empty rows, annual summary rows, numbers stored as text, and duplicated year-month rows. After reshaping and merging, the modeling table had no missing values in the features or target and no duplicate rows or duplicate (round, group) pairs. The 132 round dates were confirmed to be identical across all seven tables. Unusually large or small values, mostly in the COVID period and in the monthly rounds of 2021 onward, were checked and kept, because they are PSA's published figures and removing them would hide real behavior. From 2021 most rounds are monthly, with smaller samples (Section~\ref{sec:design}).
+
+\subsection{Feature Engineering and Transformation}
+Sex, AgeGroup, MethodEra, and CovidPhase are one-hot encoded, giving 19 encoded columns with the five numeric features, and the numeric features are standardized with StandardScaler. The encoder and scaler sit in one scikit-learn Pipeline with the model and are fitted on the training rows only. Three feature sets were compared by time-aware cross-validation: a \emph{core} set (calendar, time, and group features), the core set plus seven condition features from the previous round, and the core set plus the group's own history. The condition features made cross-validation clearly worse (MSE 21.6 against 12.3) because they take only 132 distinct values, and the history features helped Random Forest slightly (10.8 against 11.7) but hurt Gradient Boosting. The core set is within 5 percent of the best and is the only set the website can use, because it needs no values from earlier rounds.
+
+\subsection{Visualizations and Statistical Interpretations}
+Fig.~2 and Fig.~3 summarize the data. Participation is bimodal because the 12 groups sit at very different levels (Fig.~2a). Both sexes follow an inverted U across age but at different heights (Fig.~2b): men go from 47.0 percent (15--24) to 93.4, 95.6, 93.4, 80.5 and then 46.5 percent (65+), and women go from 30.0 to 60.7, 65.8, 67.9, 57.6 and then 28.3 percent. The gap is widest at ages 25--34, about 33 points. Linear correlations with the target are weak (Fig.~2c): age has $r=-0.07$ because the pattern is U-shaped and not straight, and the national indicators are close to zero because they take one value per round. The exceptions are the group's previous rate ($r=0.99$), which explains why repeating the last value is a strong baseline, and the underemployment rate (0.40). Over time (Fig.~3), men aged 25--54 are nearly flat for 20 years, women's lines drift upward especially after 2020, men aged 15--24 slide from about 58 to 39 percent, and COVID-19 appears as a sharp drop of roughly 4 to 10 points in April 2020 that recovered by July 2020. Calendar month matters little on average (distance from a group's yearly mean between $-0.5$ and $+1.5$ points), but after 2021 the quarterly months sit lower than the monthly rounds around them (Section~\ref{sec:design}). These findings guided three choices: use a model that handles interactions between sex and age, make the split chronological, and keep a simple time-aware baseline as the yardstick.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_eda.pdf}
+\caption{Exploratory analysis of the 1,584-row dataset. (a) Distribution of LFPR for male and female rows. (b) Mean LFPR by age group and sex. (c) Linear correlation of each numeric feature with LFPR.}
+\label{fig:eda}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_time.pdf}
+\caption{LFPR of the 12 groups from April 2005 to September 2026, male (left) and female (right). The shaded band marks the COVID period, and the line style identifies the age group.}
+\label{fig:time}
+\end{figure*}
+
+
+\section{Modeling and Hyperparameter Tuning}
+\subsection{Selected Algorithms}
+Table~II lists the five candidates and the baselines. The set runs from the simplest to the most flexible so that the result shows how much complexity the data can use.
+
+\begin{table}[htbp]
+\caption{Candidate algorithms, baselines, and the reason for each.}
+\begin{center}
+\small
+\begin{tabular}{p{2.15cm}p{5.0cm}}
+\toprule
+\textbf{Model} & \textbf{Why it was included} \\
+\midrule
+Linear Regression & Simplest baseline model. Adds separate effects of sex, age, and time. \\
+Decision Tree & Learns rules and interactions, such as men aged 25--54 above 90 percent, but is unstable alone. \\
+Random Forest \cite{breiman} & Averages many trees, handles the sex-by-age interaction, and is stable on small tables. \\
+Gradient Boosting & Builds trees in sequence, each correcting the last. \\
+Neural network (MLP) & Tests whether a neural network helps on a table of this size. \\
+Group average & Baseline: each group's training mean. \\
+Previous round & Baseline: the group's last known rate. \\
+Recent average & Baseline: mean of the group's last 3 rounds (best of $k=1,3,6,12,24$ by cross-validation). \\
+Seven other rules & Fixed-origin and rolling trends, Holt damped trend, seasonal naive (Table~\ref{tab:rules}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Data Splitting and Cross-Validation}
+Ordinary random splitting would put later rounds in training and earlier rounds in the test set, which leaks the future. The 130 usable rounds were therefore split chronologically by round: the first 80 percent (104 rounds, 1,248 rows, October 2005 to July 2024) form the training set and the last 20 percent (26 rounds, 312 rows, August 2024 to September 2026) form the test set. Stratification does not apply because the target is numeric, and no round is divided between the two sets. On the training set, a time-aware expanding-window cross-validation with five folds was used \cite{bergmeir}: each fold trains on all earlier rounds and checks on the next block of rounds, with training sizes of 52, 62, 72, 82, and 92 rounds and check blocks of 10, 10, 10, 10, and 12 rounds. The test set was used once, at the end, and never to choose a model. Table~III summarizes the setup.
+
+\begin{table}[htbp]
+\caption{Validation setup.}
+\begin{center}
+\small
+\begin{tabular}{p{2.3cm}p{1.0cm}p{3.7cm}}
+\toprule
+\textbf{Part} & \textbf{Size} & \textbf{Rule} \\
+\midrule
+Training set & 1,248 rows & Rounds 2 to 105, October 2005 to July 2024 \\
+Test set & 312 rows & Rounds 106 to 131, August 2024 to September 2026 \\
+Cross-validation & 5 folds & Expanding window on the training rounds, whole rounds only \\
+Metric & MSE & Squared percentage points, lower is better \\
+Random seed & 42 & Fixed everywhere \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Hyperparameter Tuning}
+Random Forest was tuned with Grid Search (18 settings) because its space is small, and Gradient Boosting (12 settings) and the neural network (10 settings) with Random Search because their spaces are larger. Every search used the five time-aware folds and MSE as the score. Table~IV gives the spaces and the best values.
+
+\begin{table}[htbp]
+\caption{Searched parameter spaces and optimal values.}
+\begin{center}
+\scriptsize
+\begin{tabular}{p{1.15cm}p{3.55cm}p{2.2cm}}
+\toprule
+\textbf{Model} & \textbf{Searched space} & \textbf{Best found} \\
+\midrule
+Random Forest (Grid) & trees 300; depth None, 8, 16; min leaf 1, 3, 5; max features 1.0, 0.6 & depth 8; min leaf 3; max features 0.6; 300 trees \\
+Gradient Boosting (Random) & rate 0.03, 0.05, 0.1; trees 200, 400; depth 2, 3, 4; subsample 0.7, 1.0; min leaf 1, 3, 5 & rate 0.1; 400 trees; depth 2; subsample 1.0; min leaf 3 \\
+Neural network (Random) & layers (32), (64), (64,32), (128,64); alpha $10^{-4}$ to $10^{-1}$; start rate 0.001, 0.003, 0.01 & layers (64,32); alpha 0.1; rate 0.003 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+The final model was picked by its cross-validation score and not its test score: the tuned Random Forest had the best cross-validation MSE (10.02), against 12.99 for Gradient Boosting and 28.37 for the neural network.
+
+
+
+\section{Results and Error Analysis}
+\subsection{Evaluation Metrics and Model Comparison}
+Scores are MSE, $\text{MSE}=\frac{1}{n}\sum (y_i-\hat y_i)^2$, with RMSE and MAE in percentage points and $R^2$. Table~\ref{tab:results} gives the cross-validation and test results of the five algorithms, and Table~\ref{tab:rules} and Fig.~4a compare the chosen model with the ten forecasting rules.
+
+\begin{table}[htbp]
+\caption{Cross-validation (CV) and test results of the algorithms. Tuned rows use the searched parameters.}\label{tab:results}
+\begin{center}
+\scriptsize
+\begin{tabular}{p{2.55cm}rrrrr}
+\toprule
+\textbf{Model} & \textbf{CV MSE} & \textbf{Test MSE} & \textbf{RMSE} & \textbf{MAE} & $\boldsymbol{R^2}$ \\
+\midrule
+Random Forest, tuned & 10.02 & \textbf{3.23} & 1.80 & 1.40 & 0.994 \\
+Random Forest, default & 11.74 & 3.46 & 1.86 & 1.43 & 0.994 \\
+Gradient Boosting, default & 12.93 & 4.49 & 2.12 & 1.64 & 0.99 \\
+Gradient Boosting, tuned & 12.99 & 4.73 & 2.17 & 1.73 & 0.99 \\
+Decision Tree & 17.44 & 5.25 & 2.29 & 1.77 & 0.99 \\
+Neural network, default & 50.71 & 5.50 & 2.34 & 1.82 & 0.99 \\
+Neural network, tuned & 28.37 & 6.81 & 2.61 & 2.06 & 0.99 \\
+Linear Regression & 32.35 & 30.09 & 5.49 & 3.84 & 0.95 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+The tuned Random Forest is the best algorithm: a typical prediction is off by about 1.4 points. Linear Regression is worst, because separate effects of sex and age cannot reproduce two different age curves. Tuning helped Random Forest only slightly (3.46 to 3.23), and for Gradient Boosting and the neural network the settings that won in cross-validation did not carry over to the test period, because the folds include the unseen 2021 method and only 12 and 10 settings were sampled. The $R^2$ of 0.994 is flattered by the large gaps between groups, so the comparison with forecasting rules is the more honest measure.
+
+\subsection{Why Cross-Validation Error Exceeds Test Error}
+Table~\ref{tab:results} shows that cross-validation MSE is about three times the test MSE for every model. Table~\ref{tab:folds} breaks this down. One fold drives it: fold 2 checks the first ten monthly rounds of 2021, and at that point the training rounds contain no row from the 2021 survey method, so the \texttt{MethodEra} value \texttt{2021+} has never been seen and the encoder sets it to zero. That fold has MSE 22.20; without it the cross-validation mean falls from 10.07 to 7.05. The later folds approach the test level (4.12 in fold 5), and the test period itself is stable, with half-year MSE between 1.61 and 5.07. The validation is therefore conservative: tuning was done on periods that include an unseen survey method and the COVID shock, and testing on a calmer period. The same table also shows the three-round average beating the model in four of five folds.
+
+\begin{table}[htbp]
+\caption{Error of the tuned Random Forest and the recent average by cross-validation fold and by test half-year.}\label{tab:folds}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Block} & \textbf{Rounds checked} & \textbf{Train rds.} & \textbf{Model} & \textbf{Recent avg.} \\
+\midrule
+CV fold 1 & Oct 2018 -- Jan 2021 & 52 & 8.30 & 6.42 \\
+CV fold 2 & Feb 2021 -- Nov 2021 & 62 & 22.20 & 7.84 \\
+CV fold 3 & Dec 2021 -- Sep 2022 & 72 & 7.73 & 4.35 \\
+CV fold 4 & Oct 2022 -- Jul 2023 & 82 & 8.03 & 7.38 \\
+CV fold 5 & Aug 2023 -- Jul 2024 & 92 & 4.12 & 5.45 \\
+\midrule
+Test 2024 H2 & Aug -- Dec 2024 (5) & 104 & 2.29 & 2.21 \\
+Test 2025 H1 & Jan -- Jun 2025 (6) & 104 & 2.79 & 3.04 \\
+Test 2025 H2 & Jul -- Dec 2025 (6) & 104 & 5.07 & 6.25 \\
+Test 2026 H1 & Jan -- Jun 2026 (6) & 104 & 3.45 & 2.91 \\
+Test 2026 H2 & Jul -- Sep 2026 (3) & 104 & 1.61 & 1.77 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Test MSE of the forecasting rules and the Diebold-Mariano (DM) comparison with the Random Forest. A negative DM statistic favors the model.}\label{tab:rules}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Rule} & \textbf{Information} & \textbf{MSE} & \textbf{DM} & \textbf{p} \\
+\midrule
+Random Forest (tuned) & to Jul 2024 & 3.23 & -- & -- \\
+\midrule
+Mean of last 3 training rounds & to Jul 2024 & 3.68 & $-1.98$ & 0.059 \\
+Holt damped trend, fixed origin & to Jul 2024 & 3.90 & $-1.71$ & 0.100 \\
+Linear trend, last 24 rounds & to Jul 2024 & 5.85 & $-2.62$ & 0.015 \\
+Last training value & to Jul 2024 & 7.59 & $-6.18$ & $<$0.001 \\
+Group average & to Jul 2024 & 27.32 & $-23.78$ & $<$0.001 \\
+\midrule
+Recent average, $k=3$ & previous rounds & 3.44 & $-0.36$ & 0.723 \\
+Holt damped trend, rolling & previous rounds & 3.44 & $-0.43$ & 0.673 \\
+Linear trend, last 12 rounds & previous rounds & 4.13 & $-1.40$ & 0.173 \\
+Seasonal naive (same month last year) & previous rounds & 4.30 & $-1.37$ & 0.184 \\
+Previous round & previous rounds & 6.60 & $-2.58$ & 0.016 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+Two results stand out in Table~\ref{tab:rules}. Among methods with the same information as the model, the Random Forest is the most accurate, and it is significantly better than the last training value, a linear trend, and the group average. Among rules that see the latest rounds, the best two, the three-round average and a rolling damped Holt trend, reach 3.44 and cannot be separated from the model. The model therefore matches, from calendar and group information alone, what a simple rule achieves by reading the latest published values.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_results.pdf}
+\caption{Model comparison. (a) Test MSE of the algorithms and forecasting rules on a log scale, shaded by the information each one uses. (b) Random Forest against the recent-average rule at seven forecast origins, each scored on the next ten rounds.}
+\label{fig:results}
+\end{figure*}
+
+\subsection{Statistical Significance}
+The 312 test rows are not independent: the 12 groups of one round share the same survey sample and shocks. All tests therefore work on the 26 per-round mean squared errors. Table~\ref{tab:sig} reports a bootstrap of whole rounds (10,000 replicates) and the Diebold-Mariano test \cite{dm} with a Newey-West variance \cite{nw} (lag 2, the usual rule for 26 points) and the small-sample correction of Harvey \emph{et al.} \cite{hln} with a Student $t$ reference. The script's refit scores 3.24, within 0.01 of the notebook. Its advantage over the three-round average, 0.21, has a confidence interval that spans zero, and the DM test gives $p=0.72$. The same test on the 312 rows (lag 5, normal reference) gives $p=0.64$. Against the previous round the model is significantly better ($p=0.016$).
+
+\begin{table}[htbp]
+\caption{Significance of the difference between the Random Forest and the recent average (model minus rule, 26 test rounds).}\label{tab:sig}
+\begin{center}
+\scriptsize
+\begin{tabular}{lr}
+\toprule
+\textbf{Statistic} & \textbf{Value} \\
+\midrule
+Random Forest test MSE (script refit) & 3.24 \\
+Recent average ($k=3$) test MSE & 3.44 \\
+MSE difference (model minus rule) & $-0.21$ \\
+Round bootstrap 95\% interval (10,000 replicates) & $[-1.40,\ +0.63]$ \\
+Bootstrap two-sided p-value (approximate) & 0.79 \\
+DM statistic, HLN-corrected, lag 2 & $-0.36$ \\
+DM p-value ($t$ with 25 degrees of freedom) & 0.72 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Robustness Across Forecast Origins}
+One split gives one answer. Table~\ref{tab:backtest} repeats the comparison at seven forecast origins: the model is refit on all rounds up to the origin and both methods are scored on the next ten rounds (Fig.~4b). The recent average has the lower mean error (5.16 against 7.08). The model is better at two origins, ties at October 2025 (difference below 0.001), and is worse at four. The only significant difference, at June 2022, favors the average. The model loses most right after the April 2020 shock and in mid-2022, when participation had just moved and the average adapted within three rounds.
+
+\begin{table}[htbp]
+\caption{Backtest at seven forecast origins (MSE on the next 10 rounds).}\label{tab:backtest}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrlr}
+\toprule
+\textbf{Origin} & \textbf{Train} & \textbf{Model} & \textbf{Rec. avg.} & \textbf{Diff.} & \textbf{Winner} & \textbf{DM p} \\
+\midrule
+Apr 2020 & 59 & 16.33 & 8.55 & $+7.78$ & Rec. avg. & 0.117 \\
+Aug 2021 & 69 & 5.73 & 3.92 & $+1.81$ & Rec. avg. & 0.084 \\
+Jun 2022 & 79 & 8.73 & 3.61 & $+5.12$ & Rec. avg. & 0.004 \\
+Apr 2023 & 89 & 9.47 & 9.67 & $-0.20$ & Model & 0.826 \\
+Feb 2024 & 99 & 2.87 & 2.72 & $+0.16$ & Rec. avg. & 0.712 \\
+Dec 2024 & 109 & 3.89 & 5.12 & $-1.23$ & Model & 0.237 \\
+Oct 2025 & 119 & 2.55 & 2.55 & $0.00$ & Tie & 0.999 \\
+\midrule
+Mean & & 7.08 & 5.16 & $+1.92$ & 2--1--4 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Where the Model Helps and Where It Does Not}
+Table~\ref{tab:group} gives the comparison for each group, with the model's bias and the group's drift (test mean minus training mean, in training standard deviations). The model has the lower MSE in 8 of 12 groups. It is significantly better for men aged 35--44 and women aged 25--34, but neither survives a Bonferroni correction for 12 tests (Fig.~5b). The model gains most in groups whose participation rose to a new level after 2021 (women aged 25--64), a level it learned from the 2021--2024 training rounds; there the three-round average carries the jump between monthly and quarterly rounds (Section~\ref{sec:design}). It loses in the two youth groups, where participation kept falling during the test period: the model over-predicts them by 1.1 and 1.3 points, because its era features hold the 2021--2024 level, while the average follows the decline. It also loses narrowly for men aged 25--34 and 65+, which it over-predicts by about 0.8 points. Across the 12 groups the model's advantage is strongly related to the direction of drift (Spearman $\rho=-0.71$, $p=0.009$) and to its bias ($\rho=0.69$). The model is therefore useful for groups that move between stable levels and should not be trusted for groups in a continuing trend. Table~\ref{tab:group} also gives each group's mean quarterly gap. It ranks how hard a group is to forecast almost perfectly (Spearman $\rho=0.99$ with the error of the average and $0.88$ with the error of the model), but it does not decide who wins ($\rho=-0.40$, $p=0.20$); drift does. The two causes meet in women aged 45--64, who combine a rise seen in training with the largest gaps, and the round-type model of Section~\ref{sec:roundtype} gains most there (from 6.01 to 3.52 for women aged 55--64).
+
+\begin{table*}[t]
+\caption{Per-group test results over 26 rounds: MSE of the Random Forest and the recent average, their difference, model bias, drift in training SD, DM p-value, mean quarterly gap after 2021, MSE of the model with the round-type indicator (+RT), and the pattern behind the result.}\label{tab:group}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrl}
+\toprule
+\textbf{Group} & \textbf{Model} & \textbf{Rec. avg.} & \textbf{Diff.} & \textbf{Bias} & \textbf{Drift} & \textbf{DM p} & \textbf{Q gap} & \textbf{+RT} & \textbf{Pattern} \\
+\midrule
+Male 15--24 & 3.20 & 2.19 & $+1.01$ & $+1.06$ & $-1.54$ & 0.265 & $-1.49$ & 3.11 & Continuing decline; average wins \\
+Male 25--34 & 1.35 & 1.01 & $+0.34$ & $+0.84$ & $-0.05$ & 0.241 & $-1.01$ & 1.44 & Stable but over-predicted; average wins \\
+Male 35--44 & 0.54 & 0.74 & $-0.20$ & $+0.02$ & $0.38$ & 0.026 & $-0.69$ & 0.50 & Stable level, small gap; model wins \\
+Male 45--54 & 0.75 & 0.96 & $-0.20$ & $+0.09$ & $0.92$ & 0.268 & $-0.78$ & 0.71 & Rise seen in training; model wins \\
+Male 55--64 & 2.98 & 3.17 & $-0.20$ & $-0.96$ & $1.12$ & 0.797 & $-1.96$ & 2.11 & Rise seen in training; model wins \\
+Male 65+ & 5.50 & 4.95 & $+0.55$ & $+0.78$ & $0.04$ & 0.730 & $-2.86$ & 5.73 & Stable but over-predicted; average wins \\
+Female 15--24 & 3.27 & 2.19 & $+1.08$ & $+1.28$ & $-1.55$ & 0.147 & $-1.62$ & 3.13 & Continuing decline; average wins \\
+Female 25--34 & 2.98 & 4.00 & $-1.02$ & $+0.04$ & $1.27$ & 0.011 & $-2.78$ & 1.77 & Rise seen in training, large gap; model wins \\
+Female 35--44 & 4.52 & 4.53 & $-0.02$ & $+0.53$ & $1.28$ & 0.990 & $-2.83$ & 3.51 & Rise seen in training, large gap; tie \\
+Female 45--54 & 5.16 & 6.18 & $-1.02$ & $-0.53$ & $1.33$ & 0.493 & $-3.25$ & 3.73 & Rise seen in training, large gap; model wins \\
+Female 55--64 & 6.01 & 8.29 & $-2.28$ & $+0.42$ & $1.08$ & 0.227 & $-3.98$ & 3.52 & Rise seen in training, largest gap; model wins \\
+Female 65+ & 2.59 & 3.11 & $-0.53$ & $+0.08$ & $0.74$ & 0.490 & $-2.43$ & 1.64 & Rise seen in training; model wins \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table*}
+
+\subsection{Can More Information Beat Persistence?}
+If the three-round average is hard to beat because recent values carry the signal, giving those values to the model should help. Table~\ref{tab:variants} tests this with the same tuned settings. Adding the group's previous rate and three-round average lowers test MSE to 3.12 but is still not significantly better than the rule, and over the seven origins it wins only twice. Adding the previous rates and changes of the opposite sex and the neighboring age groups, which uses the panel structure of the data, does not help (3.29). Training the model to correct the three-round average, instead of predicting the level, is worse (4.12) and is unstable across origins (mean 12.99). The K-Means regime of the previous round, from the extension in Section~IX-A, changes the error by less than 0.02. Within this study's data no variant beats persistence, which supports the conclusion that the predictable part of the next round is mostly its recent level.
+
+\begin{table}[htbp]
+\caption{Feature variants of the Random Forest against the recent average (test MSE 3.44). Backtest columns use the seven origins of Table~\ref{tab:backtest}.}\label{tab:variants}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Inputs} & \textbf{Test MSE} & \textbf{DM p} & \textbf{Backtest} & \textbf{Wins} \\
+\midrule
+Core (final model) & 3.24 & 0.723 & 7.08 & 2 + tie \\
+Core + own history & 3.12 & 0.541 & 6.34 & 2 \\
+Core + own history + cross-group & 3.29 & 0.728 & 6.35 & 2 \\
+Correction of recent average & 4.12 & 0.277 & 12.99 & 3 \\
+Core + previous regime & 3.22 & 0.699 & -- & -- \\
+Core + own history + previous regime & 3.12 & 0.520 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Survey Round Type}\label{sec:roundtype}
+Table~\ref{tab:roundtype} adds the round-type indicator of Section~\ref{sec:design} to the Random Forest with the same tuned settings. It also adds a type-adjusted rule: the three-round average plus each group's mean deviation of quarterly and of monthly rounds from it in the 2021+ training rounds. The indicator lowers test MSE from 3.24 to 2.58, almost all of it on the eight quarterly test rounds (3.90 to 1.96), where the core model and the average both over-predict by more than one point and the new model's bias falls to 0.28. The gain over the core model is close to significant (DM $p=0.10$, bootstrap interval from $-1.44$ to $+0.02$) and small in cross-validation (10.07 to 9.57). Against the average it is still not significant (difference $-0.87$, interval from $-2.67$ to $+0.46$, DM $p=0.35$). The type-adjusted rule also gains (2.91) and is the most accurate method over the seven origins, with a mean of 4.51 and a lower error than the plain average at six of seven, while the model with the indicator averages 6.65. The round type was found by inspecting data that include the test period, so these test gains are an optimistic, after-the-fact estimate. The finding does not change the conclusion: both methods had been paying for a survey-design pattern, and persistence still wins once it is corrected for it.
+
+\begin{table}[htbp]
+\caption{Effect of the round-type indicator (MSE). Quarterly and monthly columns split the 26 test rounds; CV and backtest are means over five folds and seven origins.}\label{tab:roundtype}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Method} & \textbf{Test} & \textbf{Quart. (8)} & \textbf{Month. (18)} & \textbf{CV} & \textbf{Backtest} \\
+\midrule
+Random Forest, core & 3.24 & 3.90 & 2.94 & 10.07 & 7.08 \\
+Random Forest + RoundType & 2.58 & 1.96 & 2.85 & 9.57 & 6.65 \\
+Recent average, $k=3$ & 3.44 & 5.15 & 2.69 & 6.29 & 5.16 \\
+Type-adjusted average & 2.91 & 3.44 & 2.68 & -- & 4.51 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Error Analysis}
+Fig.~5 shows the errors of the final model on the 312 test rows. Predictions follow the diagonal closely (Fig.~5a). One round dominates the error: July 2025 has a round MSE of about 15.3, against 4.9 for the next worst (November 2025), and it is the only round above the alert line (Fig.~5c). It is a quarterly round, and part of its error is the round-type gap: with the round-type indicator its MSE falls to 8.3 (Section~\ref{sec:roundtype}). The rest is a shock that no feature foresees; the three-round average does worse there (27.4), because it is anchored on the three monthly rounds before it. About 44 percent of the model's squared error is shared by all groups of a round. Permutation importance ranks AgeGroup, Sex, and AgeMid far above everything else. The time features score near zero individually only because Year, TimeIdx, MethodEra, and CovidPhase carry almost the same information; the group average, which ignores time, scores 27.3.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{fig_error.pdf}
+\caption{Error analysis of the final model on the test period. (a) Actual against predicted LFPR. (b) Model MSE minus recent-average MSE for each group; dark bars mark groups where the model is better. (c) MSE of each new round against the alert line of 6.5.}
+\label{fig:error}
+\end{figure*}
+
+\subsection{Ethical Considerations and Bias}
+\begin{itemize}
+\item \textbf{Privacy:} the data are published group aggregates with no household records.
+\item \textbf{Demographic skew and historical bias:} the model learns the existing gap between men and women (about 33 points at ages 25--34). Its outputs describe what the survey measured, not what any group should do.
+\item \textbf{Ecological fallacy:} a group rate is not a personal chance of working and must not be used to screen individuals.
+\item \textbf{Survey-method breaks and uneven precision:} PSA changed its method around 2016 and 2021, and monthly samples since 2021 are one sixteenth the size of quarterly ones, so errors are larger for small groups such as men 65+ and women 55--64.
+\item \textbf{Misuse and overconfidence:} a high $R^2$ can mislead. The website shows the lookup baseline and an error band, and labels itself a simulation, not an official PSA statistic.
+\end{itemize}
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_cluster.pdf}
+\caption{K-Means clustering of the 132 survey rounds. (a) Elbow plot of inertia. (b) Silhouette score by number of clusters, with the chosen $k=3$ marked. (c) Cluster of each round over time.}
+\label{fig:cluster}
+\end{figure*}
+
+\section{Deployment and Maintenance Plan}
+\subsection{Deployment Architecture (Stage 9)}
+For deployment the tuned pipeline (encoder, scaler, and forest) is refit on all 130 usable rounds and saved as one file with a model card holding its parameters, training window, and test scores. A FastAPI service loads it once and exposes a versioned REST interface whose prediction endpoint takes a sex, age group, and survey date and returns the predicted LFPR, an error band, the recent-average lookup, and the actual value when known. A React website calls it through an nginx proxy, and both run as Docker containers started with Docker Compose and a Makefile. One prediction takes about 40 ms.
+
+The website's error band is currently the test RMSE, $\pm 1.80$ points, which covered only 68.9 percent of the test values and has no stated coverage. A calibrated band was therefore computed by split conformal prediction \cite{lei}: the absolute errors of the model on the last cross-validation fold (144 rows, August 2023 to July 2024, not used to fit that fold's model) give $\pm 2.45$ points for 80 percent, $\pm 3.75$ for 90 percent, and $\pm 4.66$ for 95 percent. On the test period they covered 83.7, 96.8, and 98.4 percent of the values. Replacing the RMSE band with the 90 percent conformal band is the first maintenance change. Because the per-group analysis shows that the model drifts for groups in a trend, the website also shows the recent average beside every prediction, and because quarterly and monthly rounds differ after 2021, the website should label which kind of round the chosen month is.
+
+\subsection{Monitoring, Data Drift, and Retraining (Stage 10)}
+\begin{itemize}
+\item \textbf{Performance monitoring:} each new survey round is scored when the PSA publishes it, by both the model and the recent average. The alert line is twice the accepted test MSE (6.5); on the test period only July 2025 crosses it.
+\item \textbf{Data and concept drift:} each group's recent mean is compared with its training mean in training standard deviations (Table~\ref{tab:group}). Seven of 12 groups are beyond one: women aged 25--64 and men aged 55--64 above, and both youth groups below. A group whose drift keeps growing in one direction is flagged, since that is where the model loses.
+\item \textbf{Retraining pipeline:} retrain on every new quarter of PSA data, and immediately when a round crosses the alert line or the recent average beats the model for three consecutive rounds. A candidate is accepted only if it beats the current model and is not significantly worse than the recent average under the same DM test.
+\end{itemize}
+
+\section{Discussion}
+\subsection{Extension Component Results}
+As the extension, K-Means \cite{lloyd} grouped the 132 survey rounds by their 12 group rates (standardized), with the cluster count checked by the elbow method and the Silhouette score \cite{rousseeuw} (Fig.~6). The silhouette is highest at three clusters (0.452, against 0.411 at two and 0.366 at four). The clusters line up with the survey-method periods: the first (50 rounds) holds all 43 rounds from 2005 to 2015, the second (23 rounds) holds 15 rounds from 2016--2020 and eight from 2021 onward, and the third holds 59 rounds, all from 2021 onward. The eight later rounds in the second cluster are all quarterly, and none of the 46 monthly rounds is there, so the clustering finds the round-type gap of Section~\ref{sec:design} without being told about it. The regimes also explain two results above: the model lost to the average right after regime changes (Table~\ref{tab:backtest}), and it failed in cross-validation when a regime was unseen (Table~\ref{tab:folds}). Given to the model as a feature (previous round's regime, K-Means fitted on training rounds only), it changed test MSE by less than 0.02 (Table~\ref{tab:variants}), because the era features already encode the same breaks. The clustering is therefore useful for explaining the model, not for improving it.
+
+
+\subsection{Study Limitations}
+The test period holds only 26 rounds, so the tests have little power: a true advantage of a few tenths of MSE in either direction could not be detected, and the conclusion is that the model and the average are indistinguishable, not that they are equal. The 2016 and 2021 survey-method changes are represented only by labels, and rounds from 2021 are monthly, preliminary, and noisier. The data are national group aggregates. The final feature set uses no recent values so that the web simulation can answer for any date; this choice costs accuracy against a lookup when recent rounds are known. The round-type indicator was found after looking at data that include the test period, so its test gain is optimistic, and the cause of the quarterly gap is not identified. Finally, the per-group findings rest on 12 groups and should be read as descriptive.
+
+\section{Conclusion}
+This study tested whether machine learning predicts the participation rate of 12 Filipino sex and age groups better than simple rules. A tuned Random Forest reached an MSE of 3.23 (RMSE 1.80, MAE 1.40) on 26 later rounds. It was the most accurate method that uses no data after training, but it was statistically indistinguishable from a three-round average (DM $p=0.72$), which won on mean error over seven forecast origins. The model helps for groups that moved to a new stable level and hurts for groups in a continuing trend. Since 2021, quarterly rounds sit below the monthly rounds around them in every group; this survey-design gap explains which groups are hard to forecast, and modeling it lowers the error of both the model (2.58) and the rule (2.91) without changing which one wins. The practical conclusion is that, for published group participation rates, a model is worth using when recent rounds are not available or a full age and sex picture is needed, and a three-round average should remain the reference whenever recent data exist.
+
+\subsection{Recommendations for Future Work}
+Future work can (i) choose between the model and the recent average group by group, using the drift indicator of Table~\ref{tab:group}; (ii) model the survey-method breaks with change-point methods; (iii) make the conformal band group-specific; (iv) extend the panel to regional and education breakdowns; (v) automate retraining and the DM-based acceptance rule; and (vi) confirm the quarterly gap on later rounds and ask the PSA what causes it.
+
+\section*{Member Contributions}
+\begin{table}[H]
+\caption{Member contributions.}
+\begin{center}
+\footnotesize
+\begin{tabular}{p{2.25cm}p{1.5cm}p{3.2cm}}
+\toprule
+\textbf{Member} & \textbf{Role} & \textbf{Contribution} \\
+\midrule
+Marc Froilan T. Recinto III & Machine Learning Engineer & Model training, tuning, evaluation, and the API \\
+John Lyke G. Poblete & Project Lead & Problem definition, scope, coordination, and the paper \\
+Jayar S. Bonife & Data Engineer & Data collection, cleaning, reshaping, and the deployment containers \\
+Christian G. Rocafort & Data Analyst & Exploratory analysis, visualization, and interpretation \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+
+\begin{thebibliography}{00}
+\bibitem{bayudan} C. Bayudan-Dacuycuy, ``Examining the women's low labor market participation rate in the Philippines: Is housework the missing link?'' Philippine Inst. Develop. Stud., Quezon City, Philippines, Discussion Paper DP 2019-05, 2019.
+\bibitem{makridakis} S. Makridakis, E. Spiliotis, and V. Assimakopoulos, ``Statistical and machine learning forecasting methods: Concerns and ways forward,'' \emph{PLoS ONE}, vol. 13, no. 3, Art. no. e0194889, Mar. 2018.
+\bibitem{ilolfep} V. Bourmpoula, R. Gomis, and S. Kapsos, ``ILO labour force estimates and projections: 1990--2030 (2017 edition), methodological description,'' Int. Labour Org., Geneva, Switzerland, Nov. 2017.
+\bibitem{kapsos} S. Kapsos, ``World and regional trends in labour force participation: Methodologies and key results,'' Int. Labour Org., Geneva, Switzerland, 2007.
+\bibitem{angco} R. J. Angco, L. Timtim, M. Ando, C. Leyson, and C. R. Villasin, ``Time series approach on Philippines' three economic participation using ARIMA model,'' \emph{Technium Soc. Sci. J.}, vol. 25, no. 1, pp. 304--332, 2021.
+\bibitem{narvasa} D. Q. Narvasa, ``Forecasting unemployment rates in the Ilocos Region, Philippines, using time series analysis,'' \emph{Int. J. Multidiscip.: Appl. Bus. Educ. Res.}, vol. 7, no. 1, 2026.
+\bibitem{nandar} S. Nandar and M. M. Lwin, ``Jobs prediction model based on Myanmar Labor Force Survey by using artificial neural network,'' in \emph{Proc. 2023 IEEE Conf. Comput. Appl. (ICCA)}, Yangon, Myanmar, Feb. 2023, pp. 306--311.
+\bibitem{tun} E. E. M. Tun, ``Comparison analysis of oil crop yield prediction in Magway region using machine learning method,'' in \emph{Proc. 2023 IEEE Conf. Comput. Appl. (ICCA)}, Yangon, Myanmar, Feb. 2023, pp. 86--90.
+\bibitem{dm} F. X. Diebold and R. S. Mariano, ``Comparing predictive accuracy,'' \emph{J. Bus. Econ. Statist.}, vol. 13, no. 3, pp. 253--263, Jul. 1995.
+\bibitem{hln} D. Harvey, S. Leybourne, and P. Newbold, ``Testing the equality of prediction mean squared errors,'' \emph{Int. J. Forecast.}, vol. 13, no. 2, pp. 281--291, 1997.
+\bibitem{diebold2015} F. X. Diebold, ``Comparing predictive accuracy, twenty years later: A personal perspective on the use and abuse of Diebold-Mariano tests,'' \emph{J. Bus. Econ. Statist.}, vol. 33, no. 1, 2015.
+\bibitem{moe} E. E. Moe, S. S. M. Win, and K. L. L. Khine, ``Adult income classification using machine learning techniques,'' in \emph{Proc. 2023 IEEE Conf. Comput. Appl. (ICCA)}, Yangon, Myanmar, Feb. 2023, pp. 91--96.
+\bibitem{khine} S. T. Khine and W. W. Myo, ``Mining customer churns for banking industry using K-means and multi-layer perceptron,'' in \emph{Proc. 2023 IEEE Conf. Comput. Appl. (ICCA)}, Yangon, Myanmar, Feb. 2023, pp. 220--225.
+\bibitem{myint} K. N. Myint and Y. Y. Hlaing, ``Predictive analytics system for stock data: Methodology, data pre-processing and case studies,'' in \emph{Proc. 2023 IEEE Conf. Comput. Appl. (ICCA)}, Yangon, Myanmar, Feb. 2023, pp. 77--82.
+\bibitem{psa} Philippine Statistics Authority, ``OpenSTAT: Labor Force Survey tables,'' Quezon City, Philippines. [Online]. Available: https://openstat.psa.gov.ph. Accessed: Nov. 2026. Licensed CC BY.
+\bibitem{sklearn} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{breiman} L. Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, Oct. 2001.
+\bibitem{bergmeir} C. Bergmeir and J. M. Ben\'itez, ``On the use of cross-validation for time series predictor evaluation,'' \emph{Inf. Sci.}, vol. 191, pp. 192--213, May 2012.
+\bibitem{nw} W. K. Newey and K. D. West, ``A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix,'' \emph{Econometrica}, vol. 55, no. 3, pp. 703--708, May 1987.
+\bibitem{lei} J. Lei, M. G'Sell, A. Rinaldo, R. J. Tibshirani, and L. Wasserman, ``Distribution-free predictive inference for regression,'' \emph{J. Amer. Statist. Assoc.}, vol. 113, no. 523, pp. 1094--1111, 2018.
+\bibitem{lloyd} S. P. Lloyd, ``Least squares quantization in PCM,'' \emph{IEEE Trans. Inf. Theory}, vol. IT-28, no. 2, pp. 129--137, Mar. 1982.
+\bibitem{rousseeuw} P. J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{J. Comput. Appl. Math.}, vol. 20, pp. 53--65, 1987.
+\bibitem{narvasa2026} D. Q. Narvasa, ``Forecasting labor force participation in the Ilocos Region, Philippines: An ARIMA approach to regional labor market volatility,'' \emph{J. Arts, Humanit. Soc. Sci.}, vol. 3, no. 3, pp. 137--150, Sep. 2026, doi: 10.69739/jahss.v3i3.2342.
+\bibitem{ilo2015} E. Bourmpoula, S. Kapsos, and J.-M. Pasteels, ``ILO labour force estimates and projections: 1990--2050 (2015 edition), methodological description,'' Int. Labour Org., Geneva, Switzerland, 2015.
+\bibitem{worldbank} N. Belhaj Hassine Belghith and F. C. Fernandez, ``Women, childcare and social norms in the Philippines,'' World Bank, Washington, DC, USA, Policy Brief, Dec. 2021.
+\bibitem{pids2026} J. R. G. Albert \emph{et al.}, ``High marks, hidden barriers: Why gender rankings tell only half the story,'' Philippine Inst. Develop. Stud., Quezon City, Philippines, Policy Note PN 2026-05, Mar. 2026, doi: 10.62986/pn2026.05.
+\bibitem{psatn22m} Philippine Statistics Authority, ``Technical notes: March 2022 Labor Force Survey,'' Quezon City, Philippines, 2022.
+\bibitem{psatn22j} Philippine Statistics Authority, ``Technical notes: January 2022 Labor Force Survey,'' Quezon City, Philippines, 2022.
+\bibitem{psatn23} Philippine Statistics Authority, ``Technical notes: July 2023 Labor Force Survey,'' Quezon City, Philippines, 2023.
+\end{thebibliography}
+
+\end{document}

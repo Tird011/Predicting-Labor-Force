@@ -15,7 +15,7 @@ export interface LogEntry {
   lookup: number | null;
 }
 
-const KEY = "trabaho.log";
+const KEY = "fflfp.log";
 const LIMIT = 100;
 
 function read(): LogEntry[] {

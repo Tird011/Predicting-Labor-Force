@@ -184,7 +184,7 @@ function BatchMode({ onResults }: { onResults: (items: Prediction[]) => void }) 
   }
 
   const done = rows.filter((r) => r.result).length;
-  const csv = () => download("trabaho-batch.csv", toCsv(rows.flatMap((r) => (r.result ? [{ ...toEntry(r.result), id: "", at: new Date().toISOString() }] : []))));
+  const csv = () => download("fflfp-batch.csv", toCsv(rows.flatMap((r) => (r.result ? [{ ...toEntry(r.result), id: "", at: new Date().toISOString() }] : []))));
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -244,7 +244,7 @@ function LogPanel({ entries, clear }: { entries: LogEntry[]; clear: () => void }
           <h3 className="text-lg font-semibold">Prediction log</h3>
           <p className="text-sm text-ink-3">{entries.length === 0 ? "Empty. Every prediction you make is added here and kept in this browser." : `${entries.length} saved in this browser, newest first.`}</p>
         </div>
-        <button type="button" className="btn btn-quiet btn-sm" disabled={!entries.length} onClick={() => download("trabaho-log.csv", toCsv(entries))}>Download CSV</button>
+        <button type="button" className="btn btn-quiet btn-sm" disabled={!entries.length} onClick={() => download("fflfp-log.csv", toCsv(entries))}>Download CSV</button>
         <button type="button" className="btn btn-quiet btn-sm" disabled={!entries.length} onClick={() => copy("json", JSON.stringify(entries, null, 2))}>{copied === "json" ? "Copied" : "Copy JSON"}</button>
         <button type="button" className="btn btn-quiet btn-sm" disabled={!entries.length} onClick={clear}>Clear log</button>
       </div>

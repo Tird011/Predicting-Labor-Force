@@ -1,4 +1,4 @@
-# Trabaho: the website
+# FFLFP: the website
 
 React 19, Vite 8, TypeScript, Tailwind 4, Motion, D3 (scales and shapes only), TanStack Query, and a raw WebGL shader for the background (no three.js). It shows the saved model working: a time-lapse of participation by age and sex, a prediction form with a step-by-step trace and a batch mode for pasted logs, one group's history, and an honest comparison with a simple average. Light and dark themes follow the system setting and can be switched in the header.
 

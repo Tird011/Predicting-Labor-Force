@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Theme = "dark" | "light";
-const KEY = "trabaho.theme";
+const KEY = "fflfp.theme";
 
 function initialTheme(): Theme {
   try {

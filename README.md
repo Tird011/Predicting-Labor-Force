@@ -1,6 +1,6 @@
-# Predicting Labor Force Participation in the Philippines
+# FFLFP: Machine Learning Versus Persistence: Forecasting Filipino Labor Force Participation by Sex and Age Group
 
-MAC-1 final project (structured-data machine learning). The model predicts the **labor force participation rate (LFPR, %)** of a sex and age group in a given Labor Force Survey (LFS) round. This is a regression task, scored with MSE.
+MAC-1 final project (structured-data machine learning). FFLFP stands for Forecasting Filipino Labor Force Participation. The paper is in `docs/paper/main.pdf`; it compares the model with a persistence rule (the average of each group's last three rounds), and the two are statistically tied. The model predicts the **labor force participation rate (LFPR, %)** of a sex and age group in a given Labor Force Survey (LFS) round. This is a regression task, scored with MSE.
 
 All raw data comes from the Philippine Statistics Authority (PSA) OpenSTAT Labor Force Survey tables, April 2005 to September 2026. Values are persons in thousands and rates in percent.
 
